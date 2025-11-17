@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flour Mill Management System</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>🌾 Flour Mill Management System</h1>
+            <nav class="nav">
+                <button class="nav-btn active" onclick="showSection('billing')">Billing</button>
+                <button class="nav-btn" onclick="showSection('menu')">Menu Items</button>
+                <button class="nav-btn" onclick="showSection('reports')">Sales Reports</button>
+                <button class="nav-btn" onclick="showSection('accounts')">Accounts</button>
+                <button class="nav-btn" onclick="showSection('expenses')">Expenses</button>
+                <button class="nav-btn" onclick="showSection('storage')">Storage</button>
+            </nav>
+        </header>
+
+        <!-- Billing Section -->
+        <section id="billing" class="section active">
+            <div class="billing-container">
+                <div class="customer-info">
+                    <h3>Customer Information</h3>
+                    <input type="text" id="customerName" placeholder="Customer Name (Optional)">
+                    <input type="tel" id="customerPhone" placeholder="Phone Number (Optional)">
+                </div>
+
+                <div class="menu-items">
+                    <h3>Menu Items</h3>
+                    <div id="menuGrid" class="menu-grid">
+                        <!-- Menu items will be loaded here -->
+                    </div>
+                </div>
+
+                <!-- Unified Calculator -->
+                <div style="background: #e8f5e9; border: 2px solid #4caf50; border-radius: 8px; padding: 15px; margin: 15px auto; max-width: 900px;">
+                    <h4 style="margin: 0 0 10px 0; color: #2e7d32; text-align: center;">🧮 Grinding Calculator</h4>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: end; justify-content: center;">
+                        <div style="flex: 1; min-width: 120px;">
+                            <label style="display: block; margin-bottom: 3px; font-size: 11px; font-weight: 600;">Calculator Type</label>
+                            <select id="calcType" onchange="updateCalcOptions()" style="width: 100%; padding: 6px; border: 1px solid #4caf50; border-radius: 4px; font-size: 12px;">
+                                <option value="dry">Dry Calculator</option>
+                                <option value="wet">Wet Calculator</option>
+                                <option value="masala">Masala Calculator</option>
+                            </select>
+                        </div>
+                        <div style="flex: 1; min-width: 120px;">
+                            <label style="display: block; margin-bottom: 3px; font-size: 11px; font-weight: 600;">Item Type</label>
+                            <select id="calcItem" style="width: 100%; padding: 6px; border: 1px solid #4caf50; border-radius: 4px; font-size: 12px;">
+                                <option value="Ragi">Ragi</option>
+                                <option value="Wheat">Wheat</option>
+                                <option value="Peanut">Peanut</option>
+                            </select>
+                        </div>
+                        <div style="flex: 1; min-width: 100px;">
+                            <label style="display: block; margin-bottom: 3px; font-size: 11px; font-weight: 600;">Total Weight (kg)</label>
+                            <input type="number" id="calcTotalWeight" placeholder="0" step="0.1" oninput="calculateAmount()" style="width: 100%; padding: 6px; border: 1px solid #4caf50; border-radius: 4px; font-size: 12px;">
+                        </div>
+                        <div style="flex: 1; min-width: 100px;">
+                            <label style="display: block; margin-bottom: 3px; font-size: 11px; font-weight: 600;">Bucket Weight (kg)</label>
+                            <input type="number" id="calcBucketWeight" placeholder="0" step="0.1" oninput="calculateAmount()" style="width: 100%; padding: 6px; border: 1px solid #4caf50; border-radius: 4px; font-size: 12px;">
+                        </div>
+                        <div style="flex: 1; min-width: 100px;">
+                            <label style="display: block; margin-bottom: 3px; font-size: 11px; font-weight: 600;">Amount (₹)</label>
+                            <input type="text" id="calcAmount" readonly style="width: 100%; padding: 6px; border: 2px solid #4caf50; border-radius: 4px; font-size: 12px; font-weight: 700; background: #fff; color: #2e7d32;">
+                        </div>
+                        <button onclick="addCalculatedToBill()" style="background: #4caf50; color: white; border: none; padding: 7px 15px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 600; white-space: nowrap;">Add to Bill</button>
+                    </div>
+                </div>
+
+                <div class="bill-items">
+                    <h3>Bill Items</h3>
+                    <div class="bill-header">
+                        <span>Item</span>
+                        <span>Qty</span>
+                        <span>Rate</span>
+                        <span>Amount</span>
+                        <span>Action</span>
+                    </div>
+                    <div id="billList" class="bill-list">
+                        <!-- Bill items will appear here -->
+                    </div>
+                </div>
+
+                <div class="bill-summary">
+                    <div class="summary-row">
+                        <span>Total:</span>
+                        <span id="total">₹0.00</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Payment Method:</span>
+                        <select id="paymentMethod" onchange="toggleCreditFields()" style="padding: 8px; border: 1px solid #ddd; border-radius: 4px; background: white;">
+                            <option value="Cash">Cash</option>
+                            <option value="UPI">UPI</option>
+                            <option value="Card">Card</option>
+                            <option value="Credit">Credit</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Credit Payment Details -->
+                <div id="creditFields" class="credit-fields" style="display: none; background: #fff3cd; border: 2px solid #ffc107; border-radius: 8px; padding: 15px; margin: 15px 0;">
+                    <h4 style="margin-top: 0; color: #856404;">💳 Credit Payment Details</h4>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-bottom: 10px;">
+                        <div>
+                            <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #2c3e50;">Total Bill Amount:</label>
+                            <input type="text" id="creditBillTotalAmount" readonly style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; background: #f8f9fa; font-weight: 600; color: #e74c3c; font-size: 16px;">
+                        </div>
+                        <div>
+                            <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #2c3e50;">💰 Advance/Received Amount:</label>
+                            <input type="number" id="creditReceivedAmount" placeholder="Enter advance amount (optional)" step="0.01" min="0" oninput="calculateCreditRemaining()" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; border: 2px solid #27ae60;">
+                        </div>
+                        <div>
+                            <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #2c3e50;">⏳ Remaining/Pending Amount:</label>
+                            <input type="text" id="creditRemainingAmount" readonly style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; background: #f8f9fa; font-weight: 600; color: #e67e22; font-size: 16px;">
+                        </div>
+                    </div>
+                    <div style="background: #e3f2fd; padding: 10px; border-radius: 5px; margin-top: 10px;">
+                        <p style="margin: 0; font-size: 13px; color: #1565c0;">
+                            <strong>💡 Tip:</strong> Enter any advance amount received now. Leave blank if no advance. You can update the received amount later from Sales Reports → Credit Purchasers.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="bill-actions">
+                    <button class="btn btn-success" onclick="saveBill()">Save Bill</button>
+                    <button class="btn btn-primary" onclick="printBill()">Print Bill</button>
+                    <button class="btn btn-danger" onclick="clearBill()">Clear Bill</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Menu Management Section -->
+        <section id="menu" class="section">
+            <div class="menu-management">
+                <h3>Manage Menu Items</h3>
+                
+                <div class="add-item-form">
+                    <h4>Add New Item</h4>
+                    <input type="text" id="itemName" placeholder="Item Name">
+                    <select id="itemCategory">
+                        <option value="Selling Items">Selling Items</option>
+                        <option value="Wet Grinder">Wet Grinder</option>
+                        <option value="Dry Grinder">Dry Grinder</option>
+                        <option value="Masala Grinder">Masala Grinder</option>
+                        <option value="Other">Other</option>
+                    </select>
+                    <input type="text" id="itemWeight" placeholder="Weight (e.g., 100g)">
+                    <input type="number" id="itemPrice" placeholder="Price (₹)">
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <input type="text" id="itemImage" placeholder="Image URL (optional)" style="flex: 1;">
+                        <label for="itemImageFile" style="background: #3498db; color: white; padding: 10px 15px; border-radius: 4px; cursor: pointer; display: flex; align-items: center; gap: 5px; font-size: 14px;">
+                            <span style="font-size: 18px; font-weight: bold;">+</span> Upload Image
+                        </label>
+                        <input type="file" id="itemImageFile" accept="image/*" style="display: none;" onchange="handleImageUpload(this)">
+                    </div>
+                    <div id="imagePreview" style="display: none; margin-top: 10px;">
+                        <img id="previewImg" src="" alt="Preview" style="max-width: 100px; max-height: 100px; border-radius: 8px; border: 2px solid #ddd;">
+                        <button onclick="clearImagePreview()" style="margin-left: 10px; padding: 5px 10px; background: #e74c3c; color: white; border: none; border-radius: 4px; cursor: pointer;">Remove</button>
+                    </div>
+                    <button class="btn btn-success" onclick="addMenuItem()">Add Item</button>
+                    <button class="btn btn-warning" onclick="resetMenuToDefaults()">Reset to Defaults</button>
+                </div>
+
+                <!-- Quick Access Buttons -->
+                <div style="margin: 20px 0; text-align: center; display: flex; gap: 15px; justify-content: center; flex-wrap: wrap;">
+                    <button class="btn btn-primary" onclick="showSection('expenses')" style="padding: 15px 30px; font-size: 16px; background: #e67e22; border: none;">
+                        💰 Manage Expenses
+                    </button>
+                    <button class="btn btn-success" onclick="showSection('accounts')" style="padding: 15px 30px; font-size: 16px; background: #27ae60; border: none;">
+                        📊 Accounts
+                    </button>
+                </div>
+
+                <!-- Grinding Calculator Settings -->
+                <div style="background: #e8f5e9; border: 2px solid #4caf50; border-radius: 8px; padding: 20px; margin: 20px 0;">
+                    <h4 style="color: #2e7d32; margin-top: 0;">⚙️ Grinding Calculator Settings</h4>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px;">
+                        <!-- Wet Calculator -->
+                        <div style="background: white; padding: 15px; border-radius: 8px; border: 1px solid #4caf50;">
+                            <h5 style="color: #2e7d32; margin-top: 0;">💧 Wet Calculator</h5>
+                            <div style="margin-bottom: 10px;">
+                                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Formula Type:</label>
+                                <select id="wetFormula" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 10px;">
+                                    <option value="divide">Divide by 2 then multiply</option>
+                                    <option value="direct">Direct multiply</option>
+                                </select>
+                            </div>
+                            <div style="margin-bottom: 10px;">
+                                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Multiplier:</label>
+                                <input type="number" id="wetMultiplier" value="20" step="1" min="1" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                            </div>
+                            <div style="font-size: 12px; color: #666; background: #f5f5f5; padding: 8px; border-radius: 4px;">
+                                <div id="wetFormulaDisplay">Formula: ((Total - Bucket) ÷ 2) × 20</div>
+                            </div>
+                            <button onclick="updateWetMultiplier()" style="width: 100%; margin-top: 10px; padding: 8px; background: #4caf50; color: white; border: none; border-radius: 4px; cursor: pointer;">Update</button>
+                        </div>
+                        
+                        <!-- Dry Calculator -->
+                        <div style="background: white; padding: 15px; border-radius: 8px; border: 1px solid #ff9800;">
+                            <h5 style="color: #e67e22; margin-top: 0;">🌾 Dry Calculator</h5>
+                            <div style="margin-bottom: 10px;">
+                                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Formula Type:</label>
+                                <select id="dryFormula" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 10px;">
+                                    <option value="direct">Direct multiply</option>
+                                    <option value="divide">Divide by 2 then multiply</option>
+                                </select>
+                            </div>
+                            <div style="margin-bottom: 10px;">
+                                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Multiplier:</label>
+                                <input type="number" id="dryMultiplier" value="10" step="1" min="1" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                            </div>
+                            <div style="font-size: 12px; color: #666; background: #f5f5f5; padding: 8px; border-radius: 4px;">
+                                <div id="dryFormulaDisplay">Formula: (Total - Bucket) × 10</div>
+                            </div>
+                            <button onclick="updateDryMultiplier()" style="width: 100%; margin-top: 10px; padding: 8px; background: #ff9800; color: white; border: none; border-radius: 4px; cursor: pointer;">Update</button>
+                        </div>
+                        
+                        <!-- Masala Calculator -->
+                        <div style="background: white; padding: 15px; border-radius: 8px; border: 1px solid #e67e22;">
+                            <h5 style="color: #d35400; margin-top: 0;">🌶️ Masala Calculator</h5>
+                            <div style="margin-bottom: 10px;">
+                                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Formula Type:</label>
+                                <select id="masalaFormula" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 10px;">
+                                    <option value="direct">Direct multiply</option>
+                                    <option value="divide">Divide by 2 then multiply</option>
+                                </select>
+                            </div>
+                            <div style="margin-bottom: 10px;">
+                                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Multiplier:</label>
+                                <input type="number" id="masalaMultiplier" value="50" step="1" min="1" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                            </div>
+                            <div style="font-size: 12px; color: #666; background: #f5f5f5; padding: 8px; border-radius: 4px;">
+                                <div id="masalaFormulaDisplay">Formula: (Total - Bucket) × 50</div>
+                            </div>
+                            <button onclick="updateMasalaMultiplier()" style="width: 100%; margin-top: 10px; padding: 8px; background: #e67e22; color: white; border: none; border-radius: 4px; cursor: pointer;">Update</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Manage Calculator Items -->
+                    <div style="margin-top: 20px;">
+                        <h5 style="color: #2e7d32; margin-bottom: 15px;">📝 Manage Calculator Items</h5>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px;">
+                            <!-- Wet Items -->
+                            <div style="background: white; padding: 15px; border-radius: 8px; border: 1px solid #4caf50;">
+                                <h6 style="color: #2e7d32; margin-top: 0;">💧 Wet Items</h6>
+                                <div style="margin-bottom: 10px;">
+                                    <input type="text" id="newWetItem" placeholder="Item name (e.g., Dosa Flour)" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 5px;">
+                                    <button onclick="addCalcItem('wet')" style="width: 100%; padding: 8px; background: #4caf50; color: white; border: none; border-radius: 4px; cursor: pointer;">Add Item</button>
+                                </div>
+                                <div id="wetItemsList" style="max-height: 200px; overflow-y: auto;">
+                                    <!-- Wet items will be loaded here -->
+                                </div>
+                            </div>
+                            
+                            <!-- Dry Items -->
+                            <div style="background: white; padding: 15px; border-radius: 8px; border: 1px solid #ff9800;">
+                                <h6 style="color: #e67e22; margin-top: 0;">🌾 Dry Items</h6>
+                                <div style="margin-bottom: 10px;">
+                                    <input type="text" id="newDryItem" placeholder="Item name (e.g., Ragi)" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 5px;">
+                                    <button onclick="addCalcItem('dry')" style="width: 100%; padding: 8px; background: #ff9800; color: white; border: none; border-radius: 4px; cursor: pointer;">Add Item</button>
+                                </div>
+                                <div id="dryItemsList" style="max-height: 200px; overflow-y: auto;">
+                                    <!-- Dry items will be loaded here -->
+                                </div>
+                            </div>
+                            
+                            <!-- Masala Items -->
+                            <div style="background: white; padding: 15px; border-radius: 8px; border: 1px solid #e67e22;">
+                                <h6 style="color: #d35400; margin-top: 0;">🌶️ Masala Items</h6>
+                                <div style="margin-bottom: 10px;">
+                                    <input type="text" id="newMasalaItem" placeholder="Item name (e.g., Chilli)" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 5px;">
+                                    <button onclick="addCalcItem('masala')" style="width: 100%; padding: 8px; background: #e67e22; color: white; border: none; border-radius: 4px; cursor: pointer;">Add Item</button>
+                                </div>
+                                <div id="masalaItemsList" style="max-height: 200px; overflow-y: auto;">
+                                    <!-- Masala items will be loaded here -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="menu-list">
+                    <h4>Current Menu Items</h4>
+                    <div class="menu-table">
+                        <div class="table-header">
+                            <span>Image</span>
+                            <span>Item Name</span>
+                            <span>Category</span>
+                            <span>Weight</span>
+                            <span>Price</span>
+                            <span>Actions</span>
+                        </div>
+                        <div id="menuTableBody" class="table-body">
+                            <!-- Menu items will be loaded here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Expenses Section -->
+        <section id="expenses" class="section">
+            <div class="expenses-container">
+                <h3>💰 Expenses Management</h3>
+                
+                <!-- Add New Expense -->
+                <div class="add-expense-form" style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px; margin-bottom: 20px;">
+                    <h4>Add New Expense</h4>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr 0.8fr 1fr auto; gap: 15px; align-items: end;">
+                        <div>
+                            <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #2c3e50;">Expense Category:</label>
+                            <select id="expenseCategory" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+                                <option value="Raw Materials">Raw Materials</option>
+                                <option value="Electricity">Electricity</option>
+                                <option value="Rent">Rent</option>
+                                <option value="Salaries">Salaries</option>
+                                <option value="Maintenance">Maintenance</option>
+                                <option value="Transportation">Transportation</option>
+                                <option value="Fuel">Fuel</option>
+                                <option value="Refreshment">Refreshment</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #2c3e50;">Description (Optional):</label>
+                            <input type="text" id="expenseDescription" placeholder="Enter description (optional)" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+                        </div>
+                        <div>
+                            <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #2c3e50;">Amount (₹):</label>
+                            <input type="number" id="expenseAmount" placeholder="Enter amount" step="0.01" min="0" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+                        </div>
+                        <div>
+                            <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #2c3e50;">Kg (Optional):</label>
+                            <input type="number" id="expenseKg" placeholder="Kg" step="0.01" min="0" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+                        </div>
+                        <div>
+                            <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #2c3e50;">Date:</label>
+                            <input type="date" id="expenseDate" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+                        </div>
+                        <div>
+                            <button class="btn btn-success" onclick="addExpense()" style="padding: 10px 20px;">Add Expense</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Expense Summary Cards -->
+                <div class="expense-summary" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 20px;">
+                    <div class="summary-card" style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px; text-align: center;">
+                        <h4 style="margin-top: 0; color: #7f8c8d;">Today's Expenses</h4>
+                        <div id="todayExpenses" class="amount" style="font-size: 24px; font-weight: 600; color: #e74c3c;">₹0.00</div>
+                    </div>
+                    <div class="summary-card" style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px; text-align: center;">
+                        <h4 style="margin-top: 0; color: #7f8c8d;">Monthly Expenses</h4>
+                        <div id="monthlyExpenses" class="amount" style="font-size: 24px; font-weight: 600; color: #e74c3c;">₹0.00</div>
+                    </div>
+                    <div class="summary-card" style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px; text-align: center;">
+                        <h4 style="margin-top: 0; color: #7f8c8d;">Total Expenses</h4>
+                        <div id="totalExpenses" class="amount" style="font-size: 24px; font-weight: 600; color: #e74c3c;">₹0.00</div>
+                    </div>
+                </div>
+
+                <!-- Expense Filters -->
+                <div class="expense-filters" style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 15px; margin-bottom: 20px;">
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <button class="btn btn-primary" onclick="showTodayExpenses()">Today</button>
+                        <button class="btn btn-primary" onclick="showMonthlyExpenses()">This Month</button>
+                        <input type="date" id="expenseFilterDate" onchange="showDateExpenses()" style="padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                        <button class="btn btn-warning" onclick="showAllExpenses()">Show All</button>
+                        <button class="btn btn-danger" onclick="clearAllExpenses()">Clear All Data</button>
+                    </div>
+                </div>
+
+                <!-- Expenses List -->
+                <div class="expenses-list" style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px;">
+                    <h4>Expense Records</h4>
+                    <div id="expensesTable" class="expenses-table">
+                        <!-- Expenses will be loaded here -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Accounts Section -->
+        <section id="accounts" class="section">
+            <div class="accounts-container">
+                <h3>📊 Accounts - Profit & Loss Statement</h3>
+                
+                <!-- View Selector -->
+                <div style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px; margin-bottom: 20px;">
+                    <!-- View Type Tabs -->
+                    <div style="display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid #ecf0f1; padding-bottom: 10px;">
+                        <button id="monthlyViewBtn" class="btn btn-primary" onclick="switchAccountsView('monthly')" style="background: #3498db;">
+                            📅 Monthly View
+                        </button>
+                        <button id="dailyViewBtn" class="btn btn-secondary" onclick="switchAccountsView('daily')" style="background: #95a5a6;">
+                            📆 Daily View
+                        </button>
+                    </div>
+                    
+                    <!-- Monthly View Selectors -->
+                    <div id="monthlySelectors" style="display: flex; gap: 15px; align-items: center; flex-wrap: wrap;">
+                        <div>
+                            <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #2c3e50;">Select Month:</label>
+                            <select id="accountsMonth" onchange="loadAccountsData()" style="padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+                                <!-- Months will be populated by JavaScript -->
+                            </select>
+                        </div>
+                        <div>
+                            <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #2c3e50;">Select Year:</label>
+                            <select id="accountsYear" onchange="loadAccountsData()" style="padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+                                <!-- Years will be populated by JavaScript -->
+                            </select>
+                        </div>
+                        <div style="margin-top: 20px;">
+                            <button class="btn btn-primary" onclick="loadAccountsData()" style="background: #3498db;">
+                                🔄 Refresh
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Daily View Selector -->
+                    <div id="dailySelectors" style="display: none; gap: 15px; align-items: center; flex-wrap: wrap;">
+                        <div>
+                            <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #2c3e50;">Select Date:</label>
+                            <input type="date" id="accountsDate" onchange="loadAccountsData()" style="padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+                        </div>
+                        <div style="margin-top: 20px;">
+                            <button class="btn btn-primary" onclick="setTodayDate()" style="background: #27ae60;">
+                                📅 Today
+                            </button>
+                        </div>
+                        <div style="margin-top: 20px;">
+                            <button class="btn btn-primary" onclick="loadAccountsData()" style="background: #3498db;">
+                                🔄 Refresh
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Profit/Loss Summary Cards -->
+                <!-- Clear Button -->
+                <div style="text-align: right; margin-bottom: 15px;">
+                    <button onclick="clearAccountsData()" style="background: #e74c3c; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-size: 14px; font-weight: 600;">
+                        🗑️ Clear Imported Data
+                    </button>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-bottom: 30px;">
+                    <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); position: relative;">
+                        <button onclick="importRevenueFromStorage()" style="position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,0.3); color: white; border: 2px solid white; cursor: pointer; font-size: 18px; font-weight: bold; display: flex; align-items: center; justify-content: center; padding: 0;" title="Import from Storage">+</button>
+                        <div style="font-size: 14px; opacity: 0.9; margin-bottom: 8px;">💰 Total Revenue</div>
+                        <div id="accountsTotalRevenue" style="font-size: 32px; font-weight: 700;">₹0.00</div>
+                        <div style="font-size: 12px; opacity: 0.8; margin-top: 5px;">From Sales</div>
+                    </div>
+                    
+                    <div style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); position: relative;">
+                        <button onclick="importExpensesFromStorage()" style="position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,0.3); color: white; border: 2px solid white; cursor: pointer; font-size: 18px; font-weight: bold; display: flex; align-items: center; justify-content: center; padding: 0;" title="Import from Storage">+</button>
+                        <div style="font-size: 14px; opacity: 0.9; margin-bottom: 8px;">💸 Total Expenses</div>
+                        <div id="accountsTotalExpenses" style="font-size: 32px; font-weight: 700;">₹0.00</div>
+                        <div style="font-size: 12px; opacity: 0.8; margin-top: 5px;">All Categories</div>
+                    </div>
+                    
+                    <div id="profitLossCard" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
+                        <div style="font-size: 14px; opacity: 0.9; margin-bottom: 8px;">📈 Net Profit/Loss</div>
+                        <div id="netProfitLoss" style="font-size: 32px; font-weight: 700;">₹0.00</div>
+                        <div id="profitMargin" style="font-size: 12px; opacity: 0.8; margin-top: 5px;">Margin: 0%</div>
+                    </div>
+                </div>
+
+                <!-- Calculation Breakdown Sheet -->
+                <div id="calculationSheet" style="display: none; background: white; border: 2px solid #3498db; border-radius: 12px; padding: 25px; margin-bottom: 30px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
+                    <h4 style="margin-top: 0; color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 15px; display: flex; justify-content: space-between; align-items: center;">
+                        <span>🧮 Profit/Loss Calculation Sheet</span>
+                        <button onclick="saveAccountsToStorage()" style="background: #27ae60; color: white; border: none; padding: 8px 16px; border-radius: 5px; cursor: pointer; font-size: 13px; font-weight: 600;">
+                            💾 Save to Storage
+                        </button>
+                    </h4>
+                    
+                    <div style="display: grid; gap: 20px;">
+                        <!-- Revenue Section -->
+                        <div style="background: #f0f8ff; padding: 20px; border-radius: 8px; border-left: 4px solid #667eea;">
+                            <h5 style="margin: 0 0 15px 0; color: #667eea; font-size: 16px;">💰 Revenue Details</h5>
+                            <table style="width: 100%; border-collapse: collapse;">
+                                <tr style="border-bottom: 1px solid #ddd;">
+                                    <td style="padding: 10px; font-weight: 600;">Source:</td>
+                                    <td id="revenueSource" style="padding: 10px; text-align: right;">-</td>
+                                </tr>
+                                <tr style="border-bottom: 1px solid #ddd;">
+                                    <td style="padding: 10px; font-weight: 600;">Total Bills:</td>
+                                    <td id="revenueBills" style="padding: 10px; text-align: right;">-</td>
+                                </tr>
+                                <tr style="background: #e8f4f8;">
+                                    <td style="padding: 10px; font-weight: 700; font-size: 16px;">Total Revenue:</td>
+                                    <td id="sheetRevenue" style="padding: 10px; text-align: right; font-weight: 700; font-size: 16px; color: #667eea;">₹0.00</td>
+                                </tr>
+                            </table>
+                        </div>
+
+                        <!-- Expenses Section -->
+                        <div style="background: #fff5f5; padding: 20px; border-radius: 8px; border-left: 4px solid #f093fb;">
+                            <h5 style="margin: 0 0 15px 0; color: #f093fb; font-size: 16px;">💸 Expenses Details</h5>
+                            <table style="width: 100%; border-collapse: collapse;">
+                                <tr style="border-bottom: 1px solid #ddd;">
+                                    <td style="padding: 10px; font-weight: 600;">Source:</td>
+                                    <td id="expensesSource" style="padding: 10px; text-align: right;">-</td>
+                                </tr>
+                                <tr style="border-bottom: 1px solid #ddd;">
+                                    <td style="padding: 10px; font-weight: 600;">Total Entries:</td>
+                                    <td id="expensesEntries" style="padding: 10px; text-align: right;">-</td>
+                                </tr>
+                                <tr style="background: #ffe8f0;">
+                                    <td style="padding: 10px; font-weight: 700; font-size: 16px;">Total Expenses:</td>
+                                    <td id="sheetExpenses" style="padding: 10px; text-align: right; font-weight: 700; font-size: 16px; color: #f093fb;">₹0.00</td>
+                                </tr>
+                            </table>
+                        </div>
+
+                        <!-- Calculation -->
+                        <div style="background: #f0fff4; padding: 20px; border-radius: 8px; border-left: 4px solid #4facfe;">
+                            <h5 style="margin: 0 0 15px 0; color: #4facfe; font-size: 16px;">📊 Calculation</h5>
+                            <table style="width: 100%; border-collapse: collapse;">
+                                <tr style="border-bottom: 1px solid #ddd;">
+                                    <td style="padding: 10px;">Revenue</td>
+                                    <td id="calcRevenue" style="padding: 10px; text-align: right;">₹0.00</td>
+                                </tr>
+                                <tr style="border-bottom: 1px solid #ddd;">
+                                    <td style="padding: 10px;">(-) Expenses</td>
+                                    <td id="calcExpenses" style="padding: 10px; text-align: right;">₹0.00</td>
+                                </tr>
+                                <tr style="border-top: 2px solid #4facfe; background: #e6f7ff;">
+                                    <td style="padding: 15px; font-weight: 700; font-size: 18px;">Net Profit/Loss:</td>
+                                    <td id="calcProfitLoss" style="padding: 15px; text-align: right; font-weight: 700; font-size: 18px; color: #4facfe;">₹0.00</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 10px; font-weight: 600;">Profit Margin:</td>
+                                    <td id="calcMargin" style="padding: 10px; text-align: right; font-weight: 600;">0%</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Calculation Breakdown (Daily View Only) -->
+                <div id="calculationBreakdown" style="display: none; background: #fff; border: 2px solid #3498db; border-radius: 8px; padding: 25px; margin-bottom: 30px;">
+                    <h4 style="margin-top: 0; color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 10px;">🧮 Profit/Loss Calculation</h4>
+                    <div id="calculationSteps">
+                        <!-- Calculation steps will be loaded here -->
+                    </div>
+                </div>
+
+                <!-- Detailed Breakdown -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 20px; margin-bottom: 30px;">
+                    <!-- Revenue Breakdown -->
+                    <div style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px;">
+                        <h4 style="margin-top: 0; color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 10px;">💰 Revenue Breakdown</h4>
+                        <div id="revenueBreakdown">
+                            <!-- Revenue details will be loaded here -->
+                        </div>
+                    </div>
+
+                    <!-- Expense Breakdown -->
+                    <div style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px;">
+                        <h4 style="margin-top: 0; color: #2c3e50; border-bottom: 2px solid #e74c3c; padding-bottom: 10px;">💸 Expense Breakdown</h4>
+                        <div id="expenseBreakdown">
+                            <!-- Expense details will be loaded here -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Monthly Comparison Chart (Text-based) -->
+                <div style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px;">
+                    <h4 style="margin-top: 0; color: #2c3e50;">📊 Monthly Summary</h4>
+                    <div id="monthlySummary" style="overflow-x: auto;">
+                        <!-- Monthly summary will be loaded here -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Storage Section -->
+        <section id="storage" class="section">
+            <div class="storage-container">
+                <h3>📦 Storage - Monthly Reports</h3>
+                
+                <div style="background: #e8f5e9; border: 2px solid #4caf50; border-radius: 8px; padding: 20px; margin-bottom: 20px;">
+                    <h4 style="color: #2e7d32; margin-top: 0;">ℹ️ About Storage</h4>
+                    <p style="margin: 0; color: #555;">Monthly sales and expense PDFs are automatically generated and stored here at the end of each month. You can view, download, or delete stored reports.</p>
+                </div>
+
+                <!-- Tab Navigation -->
+                <div style="display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid #ecf0f1;">
+                    <button id="salesPDFTab" onclick="switchStorageTab('sales')" style="background: #3498db; color: white; border: none; padding: 12px 24px; border-radius: 5px 5px 0 0; cursor: pointer; font-size: 14px; font-weight: 600;">
+                        📊 Sales PDFs
+                    </button>
+                    <button id="expensesPDFTab" onclick="switchStorageTab('expenses')" style="background: #95a5a6; color: white; border: none; padding: 12px 24px; border-radius: 5px 5px 0 0; cursor: pointer; font-size: 14px; font-weight: 600;">
+                        💰 Expenses PDFs
+                    </button>
+                    <button id="accountsPDFTab" onclick="switchStorageTab('accounts')" style="background: #95a5a6; color: white; border: none; padding: 12px 24px; border-radius: 5px 5px 0 0; cursor: pointer; font-size: 14px; font-weight: 600;">
+                        📈 Accounts
+                    </button>
+                </div>
+
+                <!-- Sales PDFs Section -->
+                <div id="salesPDFSection">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
+                        <div>
+                            <button onclick="generateCurrentMonthPDF()" style="background: #3498db; color: white; border: none; padding: 12px 24px; border-radius: 5px; cursor: pointer; font-size: 14px; font-weight: 600;">
+                                📄 Generate Current Month Sales PDF
+                            </button>
+                            <button onclick="autoGenerateAllMonthlyPDFs()" style="background: #9b59b6; color: white; border: none; padding: 12px 24px; border-radius: 5px; cursor: pointer; font-size: 14px; font-weight: 600; margin-left: 10px;">
+                                🔄 Auto-Generate All Sales
+                            </button>
+                        </div>
+                        <div style="background: #fff; padding: 10px 20px; border-radius: 5px; border: 1px solid #ddd;">
+                            <span style="font-weight: 600; color: #2c3e50;">Total Stored: </span>
+                            <span id="totalStoredPDFs" style="color: #3498db; font-weight: 700; font-size: 18px;">0</span>
+                        </div>
+                    </div>
+
+                    <div id="storedPDFsList" style="display: grid; gap: 15px;">
+                        <!-- Stored Sales PDFs will be loaded here -->
+                    </div>
+                </div>
+
+                <!-- Expenses PDFs Section -->
+                <div id="expensesPDFSection" style="display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
+                        <div>
+                            <button onclick="generateCurrentMonthExpensePDF()" style="background: #e67e22; color: white; border: none; padding: 12px 24px; border-radius: 5px; cursor: pointer; font-size: 14px; font-weight: 600;">
+                                📄 Generate Current Month Expense PDF
+                            </button>
+                            <button onclick="autoGenerateAllMonthlyExpensePDFs()" style="background: #9b59b6; color: white; border: none; padding: 12px 24px; border-radius: 5px; cursor: pointer; font-size: 14px; font-weight: 600; margin-left: 10px;">
+                                🔄 Auto-Generate All Expenses
+                            </button>
+                        </div>
+                        <div style="background: #fff; padding: 10px 20px; border-radius: 5px; border: 1px solid #ddd;">
+                            <span style="font-weight: 600; color: #2c3e50;">Total Stored: </span>
+                            <span id="totalStoredExpensePDFs" style="color: #e67e22; font-weight: 700; font-size: 18px;">0</span>
+                        </div>
+                    </div>
+
+                    <div id="storedExpensePDFsList" style="display: grid; gap: 15px;">
+                        <!-- Stored Expense PDFs will be loaded here -->
+                    </div>
+                </div>
+
+                <!-- Accounts Section -->
+                <div id="accountsPDFSection" style="display: none;">
+                    <div style="background: #e8f5e9; border: 2px solid #27ae60; border-radius: 8px; padding: 20px; margin-bottom: 20px;">
+                        <h4 style="color: #27ae60; margin-top: 0;">ℹ️ About Accounts Storage</h4>
+                        <p style="margin: 0; color: #555;">Saved profit/loss calculations from the Accounts section are stored here. Each entry shows revenue, expenses, and calculated profit/loss.</p>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
+                        <div style="background: #fff; padding: 10px 20px; border-radius: 5px; border: 1px solid #ddd;">
+                            <span style="font-weight: 600; color: #2c3e50;">Total Stored: </span>
+                            <span id="totalStoredAccounts" style="color: #27ae60; font-weight: 700; font-size: 18px;">0</span>
+                        </div>
+                    </div>
+
+                    <div id="storedAccountsList" style="display: grid; gap: 15px;">
+                        <!-- Stored Accounts will be loaded here -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Sales Reports Section -->
+        <section id="reports" class="section">
+            <div class="reports-container">
+                <h3>📊 Sales Reports</h3>
+                
+                <!-- Report Buttons -->
+                <div style="display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap;">
+                    <button class="btn btn-primary" onclick="showTodaySales()">📅 Today's Sales</button>
+                    <button class="btn btn-primary" onclick="showMonthlySales()">📊 Monthly Sales</button>
+                    <button class="btn btn-warning" onclick="showCreditPurchasers()" style="background: #e67e22;">💳 Credit Purchasers</button>
+                </div>
+                
+                <!-- Storage Management -->
+                <div style="background: #f8f9fa; border-radius: 6px; padding: 12px; margin-bottom: 15px; border: 1px solid #ddd;">
+                    <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+                        <!-- Circular Progress -->
+                        <div style="position: relative; width: 80px; height: 80px;">
+                            <svg width="80" height="80" style="transform: rotate(-90deg);">
+                                <circle cx="40" cy="40" r="35" fill="none" stroke="#e0e0e0" stroke-width="6"></circle>
+                                <circle id="storageCircle" cx="40" cy="40" r="35" fill="none" stroke="#27ae60" stroke-width="6" 
+                                    stroke-dasharray="220" stroke-dashoffset="220" 
+                                    style="transition: stroke-dashoffset 0.5s ease, stroke 0.5s ease; stroke-linecap: round;"></circle>
+                            </svg>
+                            <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center;">
+                                <div id="storagePercent" style="font-size: 16px; font-weight: 700; color: #27ae60;">0%</div>
+                                <div style="font-size: 9px; color: #7f8c8d;">Storage</div>
+                            </div>
+                        </div>
+                        
+                        <!-- Info Section -->
+                        <div style="flex: 1; min-width: 200px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                <h5 style="margin: 0; color: #2c3e50; font-size: 14px;">💾 Storage Management</h5>
+                                <button onclick="checkStorageUsage()" style="background: #17a2b8; color: white; border: none; padding: 4px 8px; border-radius: 3px; cursor: pointer; font-size: 11px;">🔄</button>
+                            </div>
+                            <div style="font-size: 11px; color: #7f8c8d; margin-bottom: 4px;">
+                                <span id="storageUsage" style="color: #856404; font-weight: 600;">Calculating...</span>
+                            </div>
+                            <div style="display: flex; gap: 10px; flex-wrap: wrap; font-size: 11px; color: #7f8c8d; margin-bottom: 8px;">
+                                <span><strong>Total Bills:</strong> <span id="totalBillsCount">0</span></span>
+                                <span><strong>📄 Last PDF:</strong> <span id="lastPDFSave" style="color: #1565c0;">Never</span></span>
+                            </div>
+                            
+                            <!-- Payment Method Circles -->
+                            <div style="display: flex; gap: 12px; margin-bottom: 8px; flex-wrap: wrap;">
+                                <!-- Cash Circle -->
+                                <div style="display: flex; align-items: center; gap: 6px;">
+                                    <div style="position: relative; width: 40px; height: 40px;">
+                                        <svg width="40" height="40" style="transform: rotate(-90deg);">
+                                            <circle cx="20" cy="20" r="16" fill="none" stroke="#e0e0e0" stroke-width="3"></circle>
+                                            <circle id="cashCircle" cx="20" cy="20" r="16" fill="none" stroke="#2ecc71" stroke-width="3" 
+                                                stroke-dasharray="100" stroke-dashoffset="100" 
+                                                style="transition: stroke-dashoffset 0.5s ease; stroke-linecap: round;"></circle>
+                                        </svg>
+                                        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 10px; font-weight: 700; color: #2ecc71;">💵</div>
+                                    </div>
+                                    <div style="font-size: 10px;">
+                                        <div style="font-weight: 600; color: #2c3e50;">Cash</div>
+                                        <div id="cashBillsCount" style="color: #7f8c8d;">0</div>
+                                    </div>
+                                </div>
+                                
+                                <!-- UPI Circle -->
+                                <div style="display: flex; align-items: center; gap: 6px;">
+                                    <div style="position: relative; width: 40px; height: 40px;">
+                                        <svg width="40" height="40" style="transform: rotate(-90deg);">
+                                            <circle cx="20" cy="20" r="16" fill="none" stroke="#e0e0e0" stroke-width="3"></circle>
+                                            <circle id="upiCircle" cx="20" cy="20" r="16" fill="none" stroke="#9b59b6" stroke-width="3" 
+                                                stroke-dasharray="100" stroke-dashoffset="100" 
+                                                style="transition: stroke-dashoffset 0.5s ease; stroke-linecap: round;"></circle>
+                                        </svg>
+                                        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 10px; font-weight: 700; color: #9b59b6;">📱</div>
+                                    </div>
+                                    <div style="font-size: 10px;">
+                                        <div style="font-weight: 600; color: #2c3e50;">UPI</div>
+                                        <div id="upiBillsCount" style="color: #7f8c8d;">0</div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Card Circle -->
+                                <div style="display: flex; align-items: center; gap: 6px;">
+                                    <div style="position: relative; width: 40px; height: 40px;">
+                                        <svg width="40" height="40" style="transform: rotate(-90deg);">
+                                            <circle cx="20" cy="20" r="16" fill="none" stroke="#e0e0e0" stroke-width="3"></circle>
+                                            <circle id="cardCircle" cx="20" cy="20" r="16" fill="none" stroke="#3498db" stroke-width="3" 
+                                                stroke-dasharray="100" stroke-dashoffset="100" 
+                                                style="transition: stroke-dashoffset 0.5s ease; stroke-linecap: round;"></circle>
+                                        </svg>
+                                        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 10px; font-weight: 700; color: #3498db;">💳</div>
+                                    </div>
+                                    <div style="font-size: 10px;">
+                                        <div style="font-weight: 600; color: #2c3e50;">Card</div>
+                                        <div id="cardBillsCount" style="color: #7f8c8d;">0</div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Credit Circle -->
+                                <div style="display: flex; align-items: center; gap: 6px;">
+                                    <div style="position: relative; width: 40px; height: 40px;">
+                                        <svg width="40" height="40" style="transform: rotate(-90deg);">
+                                            <circle cx="20" cy="20" r="16" fill="none" stroke="#e0e0e0" stroke-width="3"></circle>
+                                            <circle id="creditCircle" cx="20" cy="20" r="16" fill="none" stroke="#e67e22" stroke-width="3" 
+                                                stroke-dasharray="100" stroke-dashoffset="100" 
+                                                style="transition: stroke-dashoffset 0.5s ease; stroke-linecap: round;"></circle>
+                                        </svg>
+                                        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 10px; font-weight: 700; color: #e67e22;">🔖</div>
+                                    </div>
+                                    <div style="font-size: 10px;">
+                                        <div style="font-weight: 600; color: #2c3e50;">Credit</div>
+                                        <div id="creditBillsCount" style="color: #7f8c8d;">0</div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <button onclick="clearOldSalesData()" style="background: #e74c3c; color: white; border: none; padding: 5px 12px; border-radius: 3px; cursor: pointer; font-size: 11px; font-weight: 600;">🗑️ Clear Old Data</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Sales Display Area -->
+                <div id="salesReportDisplay" style="background: white; border-radius: 8px; padding: 20px;">
+                    <p style="text-align: center; color: #7f8c8d;">Select a report type to view sales data</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Bill Print Modal -->
+        <div id="printModal" class="modal">
+            <div class="modal-content">
+                <div class="bill-print" id="billPrint">
+                    <div class="bill-header-print">
+                        <h2>🌾 Flour Mill</h2>
+                        <p>Bill No: <span id="billNumber"></span></p>
+                        <p>Date: <span id="billDate"></span></p>
+                        <p>Customer: <span id="printCustomerName"></span></p>
+                        <p>Phone: <span id="printCustomerPhone"></span></p>
+                    </div>
+                    <div class="bill-items-print">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Item</th>
+                                    <th>Qty</th>
+                                    <th>Rate</th>
+                                    <th>Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody id="printBillItems">
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="bill-total-print">
+                        <p><strong>Total: <span id="printTotal"></span></strong></p>
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button class="btn btn-primary" onclick="window.print()">Print</button>
+                    <button class="btn btn-secondary" onclick="closePrintModal()">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+    <script src="accounts-storage.js"></script>
+</body>
+</html>
